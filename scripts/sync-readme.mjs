@@ -16,7 +16,7 @@ const contributorsEndMarker = "<!-- community-contributors:end -->";
 const countStartMarker = "<!-- resource-count:start -->";
 const countEndMarker = "<!-- resource-count:end -->";
 const timeZone = "Asia/Shanghai";
-const ownerUsername = "laoma2053";
+const ownerUsernames = new Set(["laoma528", "laoma2053"]);
 const execFileAsync = promisify(execFile);
 
 const categories = [
@@ -189,6 +189,14 @@ function shortSummary(resource) {
   return String(resource.summary_short ?? resource.summary).replace(/[。.!！]$/, "");
 }
 
+function linkedShortSummary(resource) {
+  const summary = markdownCell(shortSummary(resource));
+  const contributor = String(resource.source?.submitted_by ?? "").match(/^@([A-Za-z0-9-]+)$/)?.[1];
+  return contributor
+    ? summary.replaceAll(`@${contributor}`, markdownLink(`@${contributor}`, `https://github.com/${contributor}`))
+    : summary;
+}
+
 function recommendationStars(resource) {
   const rating = recommendationRating(resource);
   return Array.from({ length: rating }, () => "🌟").join("&#8288;");
@@ -288,7 +296,7 @@ function tableFor(resources, availabilityById, options = {}) {
         : markdownLink(resource.name, resource.link_url ?? resource.url);
       const summaryCell = showUrlInSummary
         ? markdownCode(resource.url)
-        : markdownCell(shortSummary(resource));
+        : linkedShortSummary(resource);
       const thirdCell =
         typeof options.thirdCell === "function"
           ? options.thirdCell(resource)
@@ -352,7 +360,11 @@ ${rows}`;
 
 function categoryIntro(categoryId) {
   if (categoryId === "tvbox_config") {
-    return "> 不知道怎么配置？点击查看：[接口配置教程（图文版）](https://b.zhuiju.me/archives/5/)";
+    return "> 不知道怎么配置？点击查看：[接口配置教程（图文版）](https://b.zhuiju.me/p/5)";
+  }
+
+  if (categoryId === "subscription") {
+    return "> 不知道直播源怎么导入？点击查看：[直播源地址与使用说明](https://b.zhuiju.me/p/26)";
   }
 
   return "";
@@ -374,16 +386,17 @@ function categorySection(category, resources, availabilityById) {
         : category.id === "video_app"
           ? videoAppTableFor(categoryResources, availabilityById)
         : tableFor(categoryResources, availabilityById, {
-            summaryHeading: category.id === "tvbox_config" ? "地址" : "简介",
+            summaryHeading: ["tvbox_config", "subscription"].includes(category.id) ? "地址" : "简介",
             thirdHeading: "推荐指数",
             plainName: (resource) =>
-              category.id === "tvbox_config" && !resource.link_url,
+              ["tvbox_config", "subscription"].includes(category.id) && !resource.link_url,
             showUrlInSummary: (resource) =>
-              category.id === "tvbox_config" && resource.summary_short === "影视仓配置地址"
+              (category.id === "tvbox_config" && resource.summary_short === "影视仓配置地址") ||
+              category.id === "subscription"
           });
   } else {
     content =
-      "_等待首条通过验证的精选资源。你可以 [推荐一个资源](https://github.com/laoma2053/awesome-zhuiju-free/issues/new?template=resource.yml)。_";
+      "_等待首条通过验证的精选资源。你可以 [推荐一个资源](https://github.com/laoma528/awesome-zhuiju-free/issues/new?template=resource.yml)。_";
   }
 
   return `### ${category.name}
@@ -401,7 +414,7 @@ function communityContributorName(value) {
 
   const username = match[1];
   const lowerUsername = username.toLowerCase();
-  if (lowerUsername === ownerUsername || lowerUsername.endsWith("[bot]")) {
+  if (ownerUsernames.has(lowerUsername) || lowerUsername.endsWith("[bot]")) {
     return null;
   }
   return username;
@@ -499,8 +512,11 @@ if (updatedVerificationsText !== verificationsText) {
 const resourcesData = JSON.parse(resourcesText);
 const availabilityData = JSON.parse(await readFile(availabilityPath, "utf8"));
 const featuredResources = resourcesData.resources.filter((resource) => resource.featured);
+const currentUrlsById = new Map(resourcesData.resources.map((resource) => [resource.id, resource.url]));
 const availabilityById = new Map(
-  availabilityData.results.map((result) => [result.resource_id, result])
+  availabilityData.results
+    .filter((result) => currentUrlsById.get(result.resource_id) === result.url)
+    .map((result) => [result.resource_id, result])
 );
 
 const badges = categories
@@ -522,7 +538,7 @@ ${badges}
 
 状态只判断主页是否响应，不替代完整体验评价。完整检测结果见 [\`reports/availability.json\`](reports/availability.json)。
 
-检测任务每天北京时间 09:00 左右运行；新增或修改资源后也会自动运行。你也可以在 [Check availability](https://github.com/laoma2053/awesome-zhuiju-free/actions/workflows/check-availability.yml) 页面手动触发。
+检测任务每天北京时间 09:00 左右运行；新增或修改资源后也会自动运行。你也可以在 [Check availability](https://github.com/laoma528/awesome-zhuiju-free/actions/workflows/check-availability.yml) 页面手动触发。
 
 </details>
 
@@ -557,11 +573,11 @@ const headerBadgesPattern =
 const headerBadges = `<p align="center">
   <a href="https://zhuiju.me"><img src="https://img.shields.io/badge/网站-zhuiju.me-0A66C2?style=flat-square" alt="网站 zhuiju.me" height="24"></a>
   ${countBadge}
-  <a href="https://github.com/laoma2053/awesome-zhuiju-free/actions/workflows/check-availability.yml"><img src="https://img.shields.io/badge/检测时间-${badgePathDate(availabilityDate)}-00B4D8?style=flat-square" alt="检测时间 ${availabilityDate}" height="24"></a>
-  <a href="https://github.com/laoma2053/awesome-zhuiju-free/stargazers"><img src="https://img.shields.io/github/stars/laoma2053/awesome-zhuiju-free?style=flat-square&label=Stars&color=F7B801" alt="GitHub Stars" height="24"></a>
-  <a href="https://github.com/laoma2053/awesome-zhuiju-free/forks"><img src="https://img.shields.io/github/forks/laoma2053/awesome-zhuiju-free?style=flat-square&label=Forks&color=38BDF8" alt="GitHub Forks" height="24"></a>
+  <a href="https://github.com/laoma528/awesome-zhuiju-free/actions/workflows/check-availability.yml"><img src="https://img.shields.io/badge/检测时间-${badgePathDate(availabilityDate)}-00B4D8?style=flat-square" alt="检测时间 ${availabilityDate}" height="24"></a>
+  <a href="https://github.com/laoma528/awesome-zhuiju-free/stargazers"><img src="https://img.shields.io/github/stars/laoma528/awesome-zhuiju-free?style=flat-square&label=Stars&color=F7B801" alt="GitHub Stars" height="24"></a>
+  <a href="https://github.com/laoma528/awesome-zhuiju-free/forks"><img src="https://img.shields.io/github/forks/laoma528/awesome-zhuiju-free?style=flat-square&label=Forks&color=38BDF8" alt="GitHub Forks" height="24"></a>
   <a href="https://creativecommons.org/licenses/by/4.0/"><img src="https://img.shields.io/badge/许可证-CC_BY_4.0-6F42C1?style=flat-square" alt="许可证 CC BY 4.0" height="24"></a>
-  <a href="https://deepwiki.com/laoma2053/awesome-zhuiju-free"><img src="https://deepwiki.com/badge.svg" alt="Ask DeepWiki" height="24"></a>
+  <a href="https://deepwiki.com/laoma528/awesome-zhuiju-free"><img src="https://img.shields.io/badge/Ask-DeepWiki-1F6FEB?style=flat-square" alt="Ask DeepWiki" height="24"></a>
 </p>`;
 
 if (!headerBadgesPattern.test(updatedReadme)) {

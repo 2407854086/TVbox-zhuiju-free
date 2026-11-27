@@ -92,10 +92,10 @@ for (const [index, resource] of (resourcesData?.resources ?? []).entries()) {
       `${path}.link_url: expected HTTP or HTTPS URL`
     );
   }
-  if (resource.category === "tvbox_config") {
+  if (["tvbox_config", "subscription"].includes(resource.category)) {
     check(
       typeof resource.url === "string" && /^https?:\/\//.test(resource.url),
-      `${path}.url: expected HTTP or HTTPS URL for tvbox_config`
+      `${path}.url: expected HTTP or HTTPS URL for tvbox_config or subscription`
     );
   } else {
     check(
@@ -175,6 +175,10 @@ if (availabilityData?.generated_at !== null) {
   for (const resourceId of featuredResourceIds) {
     const resource = resourcesData.resources.find((item) => item.id === resourceId);
     if (resource?.category === "open_source") {
+      continue;
+    }
+    // added_at has day precision; a resource added on the report's day may be newer than the report.
+    if (resource?.source?.added_at >= availabilityData.generated_at.slice(0, 10)) {
       continue;
     }
     check(
